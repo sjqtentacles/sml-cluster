@@ -68,5 +68,12 @@ struct
   fun checkPartition name (expected, actual) =
     Harness.check name (samePartition (expected, actual))
 
+  (* The thunk must raise `Dim`, not just any exception. *)
+  fun checkRaisesDim name thunk =
+    Harness.check name
+      ((ignore (thunk ()); false) handle Dim _ => true | _ => false)
+
+  val nan = Real.posInf - Real.posInf
+
   val seeded = SplitMix64.seed
 end

@@ -27,7 +27,9 @@ struct
 
   fun euclidean (a, b) = Math.sqrt (euclideanSq (a, b))
 
-  (* Check that every point shares the head's dimension; return (vector, dim). *)
+  (* Check that every point shares the head's dimension and has only finite
+     coordinates (every comparison below would silently be false on NaN);
+     return (vector, dim). *)
   fun checkData data =
     case data of
       [] => raise Empty
@@ -39,6 +41,9 @@ struct
               (fn p => if List.length p = d then ()
                        else raise Dim "points have differing dimensions")
               data
+          val () =
+            if List.all (List.all Real.isFinite) data then ()
+            else raise Dim "non-finite coordinate"
         in
           (Vector.fromList data, d)
         end
@@ -48,7 +53,7 @@ struct
   fun addInto (acc, p) =
     ListPair.mapEq (fn (a, x) => a + x) (acc, p)
 
-  fun scaleVec (s, p) = List.map (fn x => x * s) p
+  fun divVec (p, s) = List.map (fn x => x / s) p
 
   fun zeroVec d = List.tabulate (d, fn _ => 0.0)
 
@@ -114,17 +119,33 @@ struct
                  generator state is still advanced so callers see a stable
                  successor state. *)
               pickMore (Vector.sub (pts, 0) :: chosen, count + 1, s')
+            else if not (Real.isFinite total) then
+              (* A squared distance overflowed, so there is no cumulative
+                 distribution to sample. Take the farthest point (ties -> lowest
+                 index). *)
+              let
+                fun farthest (i, w, (bi, bw)) =
+                  if w > bw then (i, w) else (bi, bw)
+                val (idx, _) = Vector.foldli farthest (0, 0.0) weights
+              in
+                pickMore (Vector.sub (pts, idx) :: chosen, count + 1, s')
+              end
             else
               let
                 val target = u * total
                 (* walk the cumulative weights; pick the first index whose
-                   cumulative sum exceeds target. *)
-                fun walk (i, cum) =
-                  if i >= n - 1 then n - 1
+                   cumulative sum exceeds target. If rounding made target equal
+                   to total, no index does: take the last one with a positive
+                   weight, never a point that is already a centre. *)
+                fun walk (i, cum, last) =
+                  if i >= n then last
                   else
-                    let val cum' = cum + Vector.sub (weights, i)
-                    in if cum' > target then i else walk (i + 1, cum') end
-                val idx = walk (0, 0.0)
+                    let val w = Vector.sub (weights, i)
+                        val cum' = cum + w
+                    in if cum' > target then i
+                       else walk (i + 1, cum', if w > 0.0 then i else last)
+                    end
+                val idx = walk (0, 0.0, 0)
               in
                 pickMore (Vector.sub (pts, idx) :: chosen, count + 1, s')
               end
@@ -171,7 +192,7 @@ struct
         (k, fn c =>
               let val cnt = Array.sub (counts, c)
               in if cnt = 0 then Vector.sub (oldVec, c)
-                 else scaleVec (1.0 / real cnt, Array.sub (sums, c))
+                 else divVec (Array.sub (sums, c), real cnt)
               end)
     end
 
@@ -221,7 +242,7 @@ struct
       val (pts, _) = checkData data
       val n = Vector.length pts
       val () = if minPts < 1 then raise Dim "dbscan: minPts must be >= 1" else ()
-      val () = if eps < 0.0 then raise Dim "dbscan: eps must be >= 0" else ()
+      val () = if not (eps >= 0.0) then raise Dim "dbscan: eps must be >= 0" else ()
 
       val UNVISITED = ~2
       val labels = Array.array (n, UNVISITED)

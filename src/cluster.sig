@@ -4,8 +4,8 @@
    hierarchical agglomerative clustering (single/complete/average linkage).
 
    Points are real vectors represented as `real list`; every point in a single
-   call must share the same dimension (otherwise `Dim` is raised). All distances
-   are Euclidean.
+   call must share the same dimension and have finite coordinates (otherwise
+   `Dim` is raised). All distances are Euclidean.
 
    Determinism is the central design constraint: every result is identical on
    MLton and Poly/ML for the same input. The only source of randomness is the
@@ -56,7 +56,7 @@ sig
      from `rng`), then runs Lloyd's algorithm until the assignments stop
      changing or `maxIter` iterations elapse. Returns the result and the
      successor generator state. Raises `Empty` on empty data, `Dim` if
-     k <= 0, k > |data|, or the points are ragged. Assignment ties are broken
+     k <= 0, k > |data|, or the points are ragged or not finite. Assignment ties are broken
      toward the lowest cluster id; an empty cluster keeps its previous centroid
      (so the run stays deterministic). *)
   val kmeans :
@@ -73,7 +73,8 @@ sig
   (* Density-based clustering. A point is a core point if at least `minPts`
      points (including itself) lie within distance `eps`. Visits points in
      increasing input-index order, so the labelling is deterministic. Raises
-     `Empty` on empty data, `Dim` on ragged points or minPts < 1 or eps < 0. *)
+     `Empty` on empty data, `Dim` on ragged or non-finite points, minPts < 1, or
+     eps < 0 or NaN. *)
   val dbscan :
     { eps : real, minPts : int, data : point list } -> dbscanResult
 
@@ -93,7 +94,8 @@ sig
      repeatedly merge the two closest clusters (by the chosen linkage) until one
      cluster remains, returning the n-1 merges in order. Ties are broken toward
      the lowest (left, right) cluster-id pair, so the dendrogram is
-     deterministic. Raises `Empty` on empty data, `Dim` on ragged points. *)
+     deterministic. Raises `Empty` on empty data, `Dim` on ragged or
+     non-finite points. *)
   val hierarchical :
     { linkage : linkage, data : point list } -> merge list
 end
