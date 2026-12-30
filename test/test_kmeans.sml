@@ -90,6 +90,40 @@ struct
       (* global mean of all ten points = (5.5, 5.5) *)
       val () = checkPoint "centroid is the global mean" ([5.5, 5.5], g)
       val () = Harness.check "single-cluster inertia is positive" (gi > 0.0)
+
+      val () = Harness.section "k-means rejects non-finite coordinates"
+      fun bad x () =
+        C.kmeans { k = 2, maxIter = 10, data = [[0.0],[5.0],[x]] } (seeded 0w1)
+      val () = checkRaisesDim "NaN raises Dim" (bad nan)
+      val () = checkRaisesDim "+infinity raises Dim" (bad Real.posInf)
+      val () = checkRaisesDim "-infinity raises Dim" (bad Real.negInf)
+
+      val () = Harness.section "k-means centroid is the exact mean"
+      fun ones cnt =
+        let val (r, _) = C.kmeans { k = 1, maxIter = 10
+                                  , data = List.tabulate (cnt, fn _ => [1.0]) }
+                                  (seeded 0w1)
+        in Harness.check (Int.toString cnt ^ " copies of 1.0")
+             (Real.== (hd (hd (#centroids r)), 1.0)
+              andalso Real.== (#inertia r, 0.0))
+        end
+      val () = List.app ones [48, 49, 98, 103, 107]
+
+      val () = Harness.section "k-means++ seeding at the ends of the real range"
+      fun distinct name k data seed =
+        let val (r, _) = C.kmeans { k = k, maxIter = 10, data = data }
+                                  (seeded (Word64.fromInt seed))
+        in checkPartition (name ^ ", seed " ^ Int.toString seed)
+             (List.map (Real.sign o hd) data,
+              #assignments r);
+           Harness.check "  and inertia is 0" (Real.== (#inertia r, 0.0))
+        end
+      (* squared distances overflow to infinity *)
+      val () = List.app (distinct "1e200 apart" 3 [[0.0],[1E200],[~1E200]])
+                        [1, 2, 3, 4]
+      (* the only positive squared distance is the smallest subnormal *)
+      val () = List.app (distinct "2e-162 apart" 2 [[0.0],[2E~162],[0.0]])
+                        [1, 2, 3, 4]
     in
       ()
     end

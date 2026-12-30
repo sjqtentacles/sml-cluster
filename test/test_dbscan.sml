@@ -55,6 +55,17 @@ struct
                  (fn () => C.dbscan { eps = 1.0, minPts = 0, data = data })
       val () = Harness.checkRaises "negative eps raises"
                  (fn () => C.dbscan { eps = ~1.0, minPts = 1, data = data })
+      val () = checkRaisesDim "NaN eps raises Dim"
+                 (fn () => C.dbscan { eps = nan, minPts = 1, data = data })
+      val () = checkRaisesDim "NaN coordinate raises Dim"
+                 (fn () => C.dbscan { eps = 1.0, minPts = 1,
+                                      data = [[0.0],[nan]] })
+      val () = checkRaisesDim "infinite coordinate raises Dim"
+                 (fn () => C.dbscan { eps = 1.0, minPts = 1,
+                                      data = [[0.0],[Real.posInf]] })
+      val () = Harness.checkInt "eps = 0 is accepted"
+                 (2, #nClusters (C.dbscan { eps = 0.0, minPts = 1,
+                                            data = [[0.0],[1.0],[0.0]] }))
     in
       ()
     end

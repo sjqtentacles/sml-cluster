@@ -12,7 +12,7 @@ dependencies, and **deterministic, byte-identical** under both
 
 ## Status
 
-- 36 assertions, green on MLton and Poly/ML (byte-identical output).
+- 65 assertions, green on MLton and Poly/ML (byte-identical output).
 - Basis-library + vendored `sml-prng` only; deterministic across compilers.
 - Vendors `sml-prng` (Layout B), so the repo builds standalone.
 
@@ -104,7 +104,8 @@ The library is a functor
 ### Conventions
 
 - **Points** are `real list`; every point in one call must share the same
-  dimension, otherwise `Dim` is raised. Distances are Euclidean (`euclidean`
+  dimension and have finite coordinates (no NaN or infinity), otherwise `Dim`
+  is raised. Distances are Euclidean (`euclidean`
   for the metric, `euclideanSq` when only comparisons matter).
 - **k-means** uses k-means++ seeding drawn from the injected generator: the
   first centre is uniform, each subsequent centre is sampled with probability

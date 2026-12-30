@@ -65,6 +65,9 @@ struct
                  (0, List.length
                        (C.hierarchical { linkage = C.Single,
                                          data = [[1.0,2.0]] }))
+      val () = checkRaisesDim "NaN coordinate raises Dim"
+                 (fn () => C.hierarchical { linkage = C.Average,
+                                            data = [[nan],[0.0],[1.0]] })
     in
       ()
     end
